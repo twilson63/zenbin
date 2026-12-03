@@ -23,7 +23,7 @@ describe('well-known skill docs', () => {
     const body = await res.text();
 
     expect(body).toContain('auth.signToRead');
-    expect(body).toContain('Signed GET reads use the same CAP/X-Zenbin Ed25519 headers');
+    expect(body).toContain('Signed GET reads use the same CAP/X-Zenbin signature headers as writes');
     expect(body).toContain('Pages without `auth.signToRead` keep the old behavior');
   });
 });

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress — PQC migration, slice 1</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:70ch;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3rem .5rem;text-align:left}
+code{background:#f2f2f2;padding:.1rem .3rem}.meta{color:#555;font-size:.9em}
+</style>
+</head>
+<body>
+<p class="meta">created: 2026-12-03T00:00:00Z | last updated: 2026-12-03T00:00:00Z</p>
+<p class="meta">PRD: <a href="pqc-migration-prd.html">pqc-migration-prd.html</a> |
+handoff: <a href="pqc-migration-handoff.md">pqc-migration-handoff.md</a></p>
+<h1>Progress — PQC migration slice 1</h1>
+<p>Artifacts pre-check: <code>docs/architecture.md</code> pass (created),
+<code>docs/features-map.md</code> pass (created), <code>docs/design.md</code>
+pass (created). Dev setup covered by AGENTS.md; no SRE change in this slice.</p>
+<table>
+<tr><th>Step</th><th>Status</th><th>Evidence</th></tr>
+<tr><td>1. verifySignature abstraction</td><td>complete</td><td>5 call sites migrated (signedAgent, verifyApiKey, logSignature, auth verifyCapToken, routes/verify); grep shows only def + internal call in httpSignature.ts; tsc clean</td></tr>
+<tr><td>2. Inventory doc</td><td>complete</td><td>docs/pqc-inventory.md written, every row names a source path</td></tr>
+<tr><td>3. Validate + report</td><td>complete</td><td>npm test: 32 files / 545 tests passed; tsc --noEmit clean</td></tr>
+</table>
+<h2>Reviewer findings</h2><p>—</p>
+<h2>Residual risks / follow-ups</h2>
+<ul>
+<li>ML-DSA library choice (native OpenSSL 3.5 vs noble-post-quantum vs liboqs)
+— later slice.</li>
+<li>Edge TLS 1.3 + hybrid KEM (X25519+ML-KEM) confirmation — operator action,
+outside repo.</li>
+<li>Stripe SDK PQC readiness — vendor tracking.</li>
+</ul>
+</body>
+</html>

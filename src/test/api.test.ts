@@ -6,7 +6,7 @@ import { verify } from '../routes/verify.js';
 import { initDatabase, closeDatabase, getPage } from '../storage/db.js';
 import { createServices, type Services } from '../services/container.js';
 import { existsSync, rmSync } from 'fs';
-import { createTestSigner, generateTestSigner, jsonSignedRequest, jsonCapSignedRequest, type TestSigner } from './helpers/signing.js';
+import { createTestSigner, generateTestSigner, generateHybridTestSigner, jsonSignedRequest, jsonCapSignedRequest, jsonHybridCapSignedRequest, type TestSigner, type HybridTestSigner } from './helpers/signing.js';
 import { adminKeys } from '../routes/adminKeys.js';
 import { keys } from '../routes/keys.js';
 import { config } from '../config.js';
@@ -66,8 +66,33 @@ afterAll(async () => {
 });
 
 describe('POST /v1/keys/register', () => {
-  it('should allow self-registration of an Ed25519 public key', async () => {
+  it('should allow self-registration of a hybrid (Ed25519 + ML-DSA-65) key', async () => {
     const keyId = uniqueId('self-register');
+    const signerMaterial = generateHybridTestSigner(keyId);
+
+    const res = await app.request('/v1/keys/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        keyId,
+        publicJwk: signerMaterial.publicJwk,
+        pqcPublicJwk: signerMaterial.pqcPublicJwk,
+      }),
+    });
+
+    expect(res.status).toBe(201);
+    const payload = await res.json() as { keyId: string; status: string; scopes: string[]; publicKeyFingerprint: string; pqcScheme: string; pqcFingerprint: string };
+    expect(payload.keyId).toBe(keyId);
+    expect(payload.status).toBe('active');
+    expect(payload.scopes).toEqual([]);
+    expect(payload.publicKeyFingerprint).toHaveLength(43);
+    expect(payload.publicKeyFingerprint).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(payload.pqcScheme).toBe('ml-dsa-65');
+    expect(payload.pqcFingerprint).toHaveLength(43);
+  });
+
+  it('should reject Ed25519-only registration with PQC_REQUIRED', async () => {
+    const keyId = uniqueId('self-register-classic');
     const signerMaterial = generateTestSigner(keyId);
 
     const res = await app.request('/v1/keys/register', {
@@ -79,18 +104,14 @@ describe('POST /v1/keys/register', () => {
       }),
     });
 
-    expect(res.status).toBe(201);
-    const payload = await res.json() as { keyId: string; status: string; scopes: string[]; publicKeyFingerprint: string };
-    expect(payload.keyId).toBe(keyId);
-    expect(payload.status).toBe('active');
-    expect(payload.scopes).toEqual([]);
-    expect(payload.publicKeyFingerprint).toHaveLength(43);
-    expect(payload.publicKeyFingerprint).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(res.status).toBe(400);
+    const payload = await res.json() as { error_code: string };
+    expect(payload.error_code).toBe('PQC_REQUIRED');
   });
 
-  it('should allow a self-registered key to publish content', async () => {
+  it('should allow a self-registered hybrid key to publish content', async () => {
     const keyId = uniqueId('self-publish');
-    const signerMaterial = generateTestSigner(keyId);
+    const signerMaterial: HybridTestSigner = generateHybridTestSigner(keyId);
 
     const registerRes = await app.request('/v1/keys/register', {
       method: 'POST',
@@ -98,13 +119,14 @@ describe('POST /v1/keys/register', () => {
       body: JSON.stringify({
         keyId,
         publicJwk: signerMaterial.publicJwk,
+        pqcPublicJwk: signerMaterial.pqcPublicJwk,
       }),
     });
     expect(registerRes.status).toBe(201);
 
     const pageId = uniqueId('self-registered-page');
     const publishRes = await app.request(`/v1/pages/${pageId}`, {
-      ...jsonSignedRequest({
+      ...jsonHybridCapSignedRequest({
         signer: signerMaterial,
         method: 'POST',
         path: `/v1/pages/${pageId}`,
@@ -120,7 +142,7 @@ describe('POST /v1/keys/register', () => {
 
   it('should return publicKeyFingerprint on GET /:keyId/jwk', async () => {
     const keyId = uniqueId('jwk-fp');
-    const signerMaterial = generateTestSigner(keyId);
+    const signerMaterial = generateHybridTestSigner(keyId);
 
     const regRes = await app.request('/v1/keys/register', {
       method: 'POST',
@@ -128,6 +150,7 @@ describe('POST /v1/keys/register', () => {
       body: JSON.stringify({
         keyId,
         publicJwk: signerMaterial.publicJwk,
+        pqcPublicJwk: signerMaterial.pqcPublicJwk,
       }),
     });
     expect(regRes.status).toBe(201);
@@ -137,15 +160,18 @@ describe('POST /v1/keys/register', () => {
     const data = await jwkRes.json() as any;
     expect(data.publicKeyFingerprint).toHaveLength(43);
     expect(data.publicKeyFingerprint).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(data.pqcScheme).toBe('ml-dsa-65');
   });
 
   it('should reject invalid public JWKs', async () => {
+    const pqcMaterial = generateHybridTestSigner(uniqueId('bad-key-pqc'));
     const res = await app.request('/v1/keys/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         keyId: uniqueId('bad-key'),
         publicJwk: { kty: 'RSA' },
+        pqcPublicJwk: pqcMaterial.pqcPublicJwk,
       }),
     });
 

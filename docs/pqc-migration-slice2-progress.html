@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress — PQC migration, slice 2</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:70ch;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3rem .5rem;text-align:left}
+code{background:#f2f2f2;padding:.1rem .3rem}.meta{color:#555;font-size:.9em}
+</style>
+</head>
+<body>
+<p class="meta">created: 2026-12-03T00:00:00Z | last updated: 2026-12-03T00:00:00Z</p>
+<p class="meta">PRD: <a href="pqc-migration-slice2-prd.html">pqc-migration-slice2-prd.html</a> |
+handoff: <a href="pqc-migration-handoff.md">pqc-migration-handoff.md</a></p>
+<h1>Progress — PQC migration slice 2</h1>
+<p>Library decision: <code>@noble/post-quantum@0.7.1</code> (pure TS, smoke-tested:
+pk 1952 B, sig 3309 B, sign/verify round-trip true). No native ML-DSA in Node 22.22.</p>
+<table>
+<tr><th>Step</th><th>Status</th><th>Evidence</th></tr>
+<tr><td>1. Key model</td><td>complete</td><td>AgentKey + db + service + both registration routes accept/validate/persist PQC material; tsc clean</td></tr>
+<tr><td>2. Hybrid dispatch</td><td>complete</td><td>signedAgent, verifyApiKey bypass, logSignature enforce hybrid for PQC keys; grep-verified</td></tr>
+<tr><td>3. Tests</td><td>complete</td><td>pqc-hybrid.test.ts 12/12 (was 7 failed before fix)</td></tr>
+<tr><td>4. Validate</td><td>complete</td><td>tsc clean; full suite 33 files / 557 tests passed</td></tr>
+</table>
+<h2>Reviewer findings</h2><p>—</p>
+<h2>Deferred (not this slice)</h2>
+<ul><li>Hybrid CAP tokens (token format version bump).</li>
+<li>Hybrid mode for <code>/v1/verify</code> debug endpoint.</li>
+<li>Slice-3 enforcement (require PQC for new keys) — breaking, needs approval.</li></ul>
+</body>
+</html>

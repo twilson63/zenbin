@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { config } from '../config.js';
-import { verifyEd25519Signature, decodeBase64Url } from './httpSignature.js';
+import { verifySignature, decodeBase64Url } from './httpSignature.js';
 import { getAgentKey } from '../storage/db.js';
 import type { Page } from '../types.js';
 
@@ -118,7 +118,7 @@ export function parseCapToken(token: string): ParsedCapToken | null {
       return null;
     }
     const nonce = Buffer.from(decodeBase64Url(nonceB64)).toString('utf-8');
-    // signature stays as base64url string for verifyEd25519Signature
+    // signature stays as base64url string for verifySignature
     // but we need the raw bytes for crypto.verify
     const signature = signatureB64; // keep as base64url
 
@@ -171,11 +171,17 @@ export function verifyCapToken(token: string, requestPath: string, page: Page): 
     return { authorized: false, reason: 'Signing key is revoked' };
   }
 
+  // CAP tokens are Ed25519 self-signatures. PQC-only keys hold no classical
+  // key and therefore cannot mint them (documented limitation).
+  if (!agentKey.publicJwk) {
+    return { authorized: false, reason: 'Signing key cannot issue CAP tokens (PQC-only)' };
+  }
+
   // Build canonical string
   const canonical = `CAP_TOKEN\n${requestPath}\n${parsed.expires}`;
 
   // Verify signature
-  if (!verifyEd25519Signature({
+  if (!verifySignature({
     publicJwk: agentKey.publicJwk,
     canonical,
     signature: parsed.signature,

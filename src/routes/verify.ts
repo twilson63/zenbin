@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { verifyEd25519Signature, buildCanonicalRequest, decodeBase64Url } from '../utils/httpSignature.js';
+import { verifyForKey, buildCanonicalRequest, decodeBase64Url } from '../utils/httpSignature.js';
 import { createHash } from 'crypto';
 import { ErrorCodes, errorResponse } from '../errors.js';
 import type { Services } from '../services/container.js';
@@ -95,10 +95,14 @@ verify.post('/', async (c) => {
     contentDigest,
   });
 
-  const isValid = verifyEd25519Signature({
-    publicJwk: agentKey.publicJwk as StoredJwk,
+  // The debug endpoint verifies whatever scheme the stored key uses: legacy
+  // keys via Ed25519, PQC-only keys via ML-DSA-65 from the primary signature
+  // field, hybrid keys via both (pass pqcSignature for the second check).
+  const isValid = verifyForKey({
+    key: agentKey,
     canonical,
     signature: body.signature,
+    pqcSignature: (body as { pqcSignature?: string }).pqcSignature,
   });
 
   return c.json({

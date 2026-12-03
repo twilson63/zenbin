@@ -6,7 +6,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fingerprintOf, signLogRequest } from '../examples/logClient.mjs';
+import { fingerprintOf, pqcJwkOf, signLogRequest } from '../examples/logClient.mjs';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 
 async function startServer(directory, overrides = {}) {
   const child = spawn(process.execPath, ['dist/index.js'], {
@@ -56,7 +57,15 @@ async function stopServer(child) {
 test('production HTTP public logs and existing pages survive restart', { timeout: 60000 }, async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'zenbin-logs-e2e-'));
   let server;
-  const agent = () => ({ ...generateKeyPairSync('ed25519'), keyId: `e2e-key-${randomUUID()}` });
+  const agent = () => {
+    const pqc = ml_dsa65.keygen();
+    return {
+      ...generateKeyPairSync('ed25519'),
+      keyId: `e2e-key-${randomUUID()}`,
+      pqcPublicJwk: pqcJwkOf(pqc.publicKey),
+      pqcSecretKey: pqc.secretKey,
+    };
+  };
   const owner = agent();
   const writer = agent();
   const outsider = agent();
@@ -67,8 +76,8 @@ test('production HTTP public logs and existing pages survive restart', { timeout
   const metadata = ' {"event":"ready","text":"雪 <script>untrusted</script>"} ';
   const request = (target, options = {}) => fetch(server.baseUrl + target, { ...options, signal: AbortSignal.timeout(10000) });
   const write = (key, target, data, method = 'POST') => {
-    const keyId = agents.find((agent) => agent.privateKey === key).keyId;
-    const options = signLogRequest(keyId, key, target, data, { method });
+    const found = agents.find((agent) => agent.privateKey === key);
+    const options = signLogRequest(found.keyId, key, target, data, { method, pqcSecretKey: found.pqcSecretKey });
     // Distinct callers avoid conflating API authorization tests with per-client free quotas.
     options.headers['User-Agent'] = randomUUID();
     return request(target, options);
@@ -76,7 +85,7 @@ test('production HTTP public logs and existing pages survive restart', { timeout
   try {
     server = await startServer(directory);
     for (const agent of agents) {
-      const registration = await request('/v1/keys/register', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': randomUUID() }, body: JSON.stringify({ keyId: agent.keyId, publicJwk: agent.publicKey.export({ format: 'jwk' }) }) });
+      const registration = await request('/v1/keys/register', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': randomUUID() }, body: JSON.stringify({ keyId: agent.keyId, publicJwk: agent.publicKey.export({ format: 'jwk' }), pqcPublicJwk: agent.pqcPublicJwk }) });
       assert.equal(registration.status, 201);
       assert.equal((await registration.json()).publicKeyFingerprint, fingerprintOf(agent.publicKey));
     }
@@ -90,7 +99,7 @@ test('production HTTP public logs and existing pages survive restart', { timeout
       });
       assert.equal((await write(outsider.privateKey, path, {})).status, 409);
       assert.equal((await write(owner.privateKey, `${path}/entries`, { metadata })).status, 201);
-      replay = signLogRequest(writer.keyId, writer.privateKey, `${path}/entries`, { metadata: '{"event":"done"}' });
+      replay = signLogRequest(writer.keyId, writer.privateKey, `${path}/entries`, { metadata: '{"event":"done"}' }, { pqcSecretKey: writer.pqcSecretKey });
       const written = await request(`${path}/entries`, replay);
       assert.equal(written.status, 201);
       const entry = await written.json();

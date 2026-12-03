@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PRD — PQC slice 4 (hybrid-required registration + docs sweep)</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:70ch;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3rem .5rem;text-align:left}
+code{background:#f2f2f2;padding:.1rem .3rem}.meta{color:#555;font-size:.9em}
+</style>
+</head>
+<body>
+<p class="meta">created: 2026-12-03T00:00:00Z | last updated: 2026-12-03T00:00:00Z</p>
+<p class="meta">progress: <a href="pqc-migration-slice4-progress.html">pqc-migration-slice4-progress.html</a> |
+handoff: <a href="pqc-migration-handoff.md">pqc-migration-handoff.md</a></p>
+<h1>Slice 4: PQC-required registration + docs sweep</h1>
+
+<h2>Decisions (user-confirmed)</h2>
+<ul><li>Enforce on <strong>both</strong> registration routes.</li>
+<li>New keys use <strong>ML-DSA-65 alone</strong>; Ed25519 becomes optional legacy.</li>
+<li>Existing keys keep working unchanged (non-retroactive).</li>
+<li>Skill file may be edited in place.</li></ul>
+
+<h2>Definition</h2>
+<p><strong>Means:</strong> both registration routes reject keys without a valid
+<code>pqcPublicJwk</code> (400 <code>PQC_REQUIRED</code>). New keys authenticate
+with ML-DSA-65 alone: the primary signature headers (<code>CAP-Signature</code> /
+<code>X-Zenbin-Signature</code>) carry the ML-DSA-65 signature;
+<code>CAP-PQC-Signature</code> remains the second signature for hybrid keys only.
+A <code>verifyForKey()</code> helper centralizes scheme resolution
+(ed25519 / hybrid / ml-dsa-65) so callers never branch. All agent-facing docs
+(<code>src/docs/*.ts</code>) and the zenbin skill are rewritten for PQC-first.</p>
+<p><strong>NOT:</strong> touching existing keys or stored data; hybrid CAP
+tokens; changing symmetric crypto. CAP tokens stay Ed25519-only, so PQC-only
+keys cannot mint them (explicit reason, documented).</p>
+
+<h2>Plan</h2>
+<table>
+<tr><th>Step</th><th>Acceptance criteria</th><th>Evidence</th></tr>
+<tr><td>1. Scheme core</td><td><code>verifyForKey</code> + tri-state scheme;
+<code>AgentKey.publicJwk</code> optional; storage/service passthrough; tsc clean</td><td>tsc</td></tr>
+<tr><td>2. Enforcement</td><td>both routes 400 <code>PQC_REQUIRED</code> without
+PQC JWK; PQC-only registration 201; all request paths verify per-scheme;
+CAP/verify endpoints fail closed with reasons for PQC-only keys</td><td>focused tests</td></tr>
+<tr><td>3. Test migration</td><td>api.test registration tests updated;
+pqc-hybrid extended (PQC-only round-trip, Ed25519-only rejected);
+full suite green</td><td>npm test</td></tr>
+<tr><td>4. Docs sweep</td><td>repo agent docs PQC-first; skill rewritten;
+inventory updated</td><td>review diff</td></tr>
+</table>
+
+<h2>Validation</h2>
+<pre><code>npx vitest run src/test/pqc-hybrid.test.ts
+npm test
+npx tsc --noEmit</code></pre>
+</body>
+</html>

@@ -119,8 +119,11 @@ export interface ICustomDomainService {
 export interface IKeyService {
   save(input: {
     keyId: string;
-    publicJwk: AgentKey['publicJwk'];
+    publicJwk?: AgentKey['publicJwk'];
     publicKeyFingerprint?: string;
+    pqcPublicJwk?: AgentKey['pqcPublicJwk'];
+    pqcScheme?: AgentKey['pqcScheme'];
+    pqcFingerprint?: string;
     scopes?: string[];
     status?: AgentKey['status'];
     plan?: Plan;

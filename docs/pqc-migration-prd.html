@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PRD — PQC migration, slice 1 (agility + inventory)</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:70ch;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3rem .5rem;text-align:left}
+code{background:#f2f2f2;padding:.1rem .3rem}.pass{color:green}.meta{color:#555;font-size:.9em}
+</style>
+</head>
+<body>
+<p class="meta">created: 2026-12-03T00:00:00Z | last updated: 2026-12-03T00:00:00Z</p>
+<p class="meta">progress: <a href="pqc-migration-progress.html">pqc-migration-progress.html</a> |
+handoff: <a href="pqc-migration-handoff.md">pqc-migration-handoff.md</a> |
+standing docs: <a href="architecture.md">architecture</a>,
+<a href="features-map.md">features-map</a>, <a href="design.md">design</a></p>
+<h1>PQC migration — slice 1: crypto-agility + inventory</h1>
+
+<h2>Definition</h2>
+<p><strong>Means here:</strong> make every signature verification in ZenBin go
+through one algorithm-agnostic interface, and record the full crypto inventory,
+so a post-quantum algorithm (ML-DSA, FIPS 204) can later plug in without
+touching callers. Trigger: NSA Dec-2026 advisory urging immediate PQC
+transition planning (CNSA 2.0; inventory public-key, signature, and
+firmware-validation dependencies).</p>
+<p><strong>Explicitly NOT:</strong> adding ML-DSA itself (later slice);
+re-encrypting stored data (no public-key encryption at rest exists);
+firmware/HW roots of trust (no devices); breaking existing Ed25519 clients;
+changing TLS in this repo (terminated outside the app).</p>
+<p><strong>Security implication:</strong> Ed25519 is Shor-vulnerable — a future
+quantum attacker could forge agent signatures and CAP tokens. Symmetric uses
+(bcrypt, SHA-256, HMAC-SHA256, JWT HS256) are quantum-safe and stay.</p>
+
+<h2>Goals / non-goals</h2>
+<ul>
+<li>Goal 1: single <code>verifySignature()</code> choke point in
+<code>src/utils/httpSignature.ts</code>; all callers use it.</li>
+<li>Goal 2: <code>docs/pqc-inventory.md</code> listing every crypto use, file,
+and quantum status.</li>
+<li>Goal 3: no behavior change — full test suite green, typecheck clean.</li>
+<li>Non-goal: hybrid or PQC verification logic, key-format changes, edge TLS
+changes (checklist only, recorded as follow-ups).</li>
+</ul>
+
+<h2>Constraints</h2>
+<ul><li>ESM <code>.js</code> import extensions; no <code>any</code>;
+Vitest + <code>tsc --noEmit</code> must pass; preserve unrelated untracked files.</li></ul>
+
+<h2>Plan</h2>
+<table>
+<tr><th>Step</th><th>Acceptance criteria</th><th>Evidence</th></tr>
+<tr><td>1. verifySignature abstraction</td><td>All Ed25519 verify call sites
+(<code>signedAgent.ts</code>, <code>verifyApiKey.ts</code>,
+<code>logSignature.ts</code>, <code>auth.ts</code> verifyCapToken) call the new
+wrapper; direct <code>verifyEd25519Signature</code> use remains only inside
+<code>httpSignature.ts</code>; suite green</td><td>grep output, <code>npm test</code>,
+<code>npx tsc --noEmit</code></td></tr>
+<tr><td>2. Inventory doc</td><td><code>docs/pqc-inventory.md</code> covers every
+row of the audit (Ed25519, SHA-256, bcrypt, HS256, HMAC, TLS-edge); each row
+names a source path</td><td>doc + reviewer read-through</td></tr>
+<tr><td>3. Validate + report</td><td>Full <code>npm test</code> green on final
+tree; diff touches only intended files</td><td>test output, <code>git status</code></td></tr>
+</table>
+
+<h2>Validation commands</h2>
+<pre><code>npm test
+npx tsc --noEmit</code></pre>
+
+<h2>Judge rubric</h2>
+<p>Correctness (no behavior change), coverage (every call site migrated),
+simplicity (thin wrapper, no new deps), maintainability (one place to add
+ML-DSA later).</p>
+<p><strong>Done:</strong> steps 1–3 pass; follow-ups (ML-DSA library choice,
+edge TLS 1.3+ML-KEM confirmation) recorded in progress doc.</p>
+</body>
+</html>

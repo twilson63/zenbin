@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress — PQC slice 4</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:70ch;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3rem .5rem;text-align:left}
+code{background:#f2f2f2;padding:.1rem .3rem}.meta{color:#555;font-size:.9em}
+</style>
+</head>
+<body>
+<p class="meta">created: 2026-12-03T00:00:00Z | last updated: 2026-12-03T00:00:00Z</p>
+<p class="meta">PRD: <a href="pqc-migration-slice4-prd.html">pqc-migration-slice4-prd.html</a> |
+handoff: <a href="pqc-migration-handoff.md">pqc-migration-handoff.md</a></p>
+<h1>Progress — slice 4</h1>
+<table>
+<tr><th>Step</th><th>Status</th><th>Evidence</th></tr>
+<tr><td>1. Scheme core</td><td>complete</td><td>tri-state scheme + verifyForKey; AgentKey.publicJwk optional; tsc clean</td></tr>
+<tr><td>2. Enforcement</td><td>complete</td><td>both routes 400 PQC_REQUIRED; per-scheme verify incl. verify endpoint + CAP guard</td></tr>
+<tr><td>3. Test migration</td><td>complete</td><td>touched files 62/62; full suite pending</td></tr>
+<tr><td>4. Docs sweep</td><td>complete</td><td>register/agent/setup/log guides + landing + skill PQC-first</td></tr>
+</table>
+<h2>Deferred (unchanged)</h2>
+<ul><li>Hybrid CAP tokens; <code>/v1/verify</code> stays classical-only with graceful errors for PQC-only keys.</li>
+<li>Edge TLS + Stripe PQC readiness (operator/vendor).</li></ul>
+</body>
+</html>

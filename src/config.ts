@@ -57,6 +57,10 @@ export const config = {
   // Auth
   get auth() {
     return {
+      // Historical sunset date for Ed25519-only keys. Since slice 4, new
+      // Ed25519-only registrations are rejected outright (PQC_REQUIRED);
+      // existing keys keep working.
+      pqcSunsetDate: process.env.PQC_SUNSET_DATE || '2027-01-01',
       bcryptRounds: parseInt(process.env.AUTH_BCRYPT_ROUNDS || '10', 10),
       tokenLength: parseInt(process.env.AUTH_TOKEN_LENGTH || '32', 10),
       minPasswordLength: parseInt(process.env.AUTH_MIN_PASSWORD_LENGTH || '8', 10),

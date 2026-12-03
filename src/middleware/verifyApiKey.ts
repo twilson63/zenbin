@@ -6,7 +6,7 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { getAgentKey } from '../storage/db.js';
-import { buildCanonicalRequest, verifyBodyDigest, verifyEd25519Signature } from '../utils/httpSignature.js';
+import { buildCanonicalRequest, verifyBodyDigest, verifyForKey } from '../utils/httpSignature.js';
 
 // JWT secret must be configured via ZENBIN_JWT_SECRET environment variable.
 // If not set, JWT-based API key verification is disabled and requests fall through
@@ -52,6 +52,7 @@ async function hasPaidPlanSignature(c: Context): Promise<boolean> {
   const nonce = c.req.header('CAP-Nonce') || c.req.header('X-Zenbin-Nonce');
   const contentDigest = c.req.header('CAP-Digest') || c.req.header('Content-Digest');
   const signature = c.req.header('CAP-Signature') || c.req.header('X-Zenbin-Signature');
+  const pqcSignature = c.req.header('CAP-PQC-Signature') || c.req.header('X-Zenbin-PQC-Signature');
   if (!keyId || !timestamp || !nonce || !contentDigest || !signature) return false;
 
   const agentKey = getAgentKey(keyId);
@@ -80,7 +81,12 @@ async function hasPaidPlanSignature(c: Context): Promise<boolean> {
   });
 
   try {
-    return verifyEd25519Signature({ publicJwk: agentKey.publicJwk, canonical, signature });
+    return verifyForKey({
+      key: agentKey,
+      canonical,
+      signature,
+      pqcSignature: pqcSignature || undefined,
+    });
   } catch {
     return false;
   }

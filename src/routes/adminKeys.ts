@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { ErrorCodes, errorResponse } from '../errors.js';
 import { requireAdmin } from '../middleware/adminAuth.js';
-import { validateEd25519PublicJwk } from '../utils/httpSignature.js';
+import { validateEd25519PublicJwk, validateMlDsa65PublicJwk } from '../utils/httpSignature.js';
 import { computeFingerprint } from '../utils/fingerprint.js';
 import type { Services } from '../services/container.js';
 import type { Plan } from '../types.js';
@@ -27,6 +27,7 @@ adminKeys.post('/', async (c) => {
   let body: {
     keyId?: string;
     publicJwk?: Record<string, string | boolean | undefined>;
+    pqcPublicJwk?: Record<string, string | boolean | undefined>;
     scopes?: string[];
     status?: string;
   };
@@ -56,11 +57,15 @@ adminKeys.post('/', async (c) => {
     return errorResponse(ErrorCodes.INVALID_REQUEST, 'keyId may only contain letters, numbers, dots, underscores, colons, and hyphens', 400);
   }
 
-  // Validate the JWK the same way self-service registration does, so an
-  // admin-registered key has a usable key and a fingerprint (required to
-  // receive directed pages and to verify signatures).
-  if (!validateEd25519PublicJwk(body.publicJwk)) {
+  // Same bar as self-service registration: PQC is mandatory for new keys,
+  // the classical JWK is optional legacy material.
+  const hasClassical = body.publicJwk !== undefined;
+  if (hasClassical && (typeof body.publicJwk !== 'object' || !validateEd25519PublicJwk(body.publicJwk))) {
     return errorResponse(ErrorCodes.INVALID_REQUEST, 'publicJwk must be a valid Ed25519 public JWK', 400);
+  }
+
+  if (typeof body.pqcPublicJwk !== 'object' || !validateMlDsa65PublicJwk(body.pqcPublicJwk)) {
+    return errorResponse(ErrorCodes.PQC_REQUIRED, 'pqcPublicJwk (ML-DSA-65) is required for new keys', 400);
   }
 
   const services = getServices(c);
@@ -69,10 +74,14 @@ adminKeys.post('/', async (c) => {
     return errorResponse(ErrorCodes.KEY_ALREADY_EXISTS, `Signing key '${trimmedKeyId}' already exists`, 409);
   }
 
+  const primaryForFingerprint = (hasClassical ? body.publicJwk : body.pqcPublicJwk) as { x: string };
   const key = await services.keys.save({
     keyId: trimmedKeyId,
-    publicJwk: body.publicJwk as Record<string, string | boolean | undefined>,
-    publicKeyFingerprint: computeFingerprint(body.publicJwk as { x: string }),
+    publicKeyFingerprint: computeFingerprint(primaryForFingerprint),
+    ...(hasClassical ? { publicJwk: body.publicJwk as Record<string, string | boolean | undefined> } : {}),
+    pqcPublicJwk: body.pqcPublicJwk as Record<string, string | boolean | undefined>,
+    pqcScheme: 'ml-dsa-65' as const,
+    pqcFingerprint: computeFingerprint(body.pqcPublicJwk as { x: string }),
     scopes: body.scopes || [],
     status: (body.status as 'active' | 'blocked' | 'revoked') || 'active',
   });
@@ -86,7 +95,9 @@ adminKeys.post('/', async (c) => {
 
   return c.json({
     keyId: key.keyId,
-    publicJwk: key.publicJwk,
+    publicKeyFingerprint: key.publicKeyFingerprint,
+    pqcScheme: key.pqcScheme,
+    pqcFingerprint: key.pqcFingerprint,
     status: key.status,
     scopes: key.scopes,
     created_at: key.created_at,

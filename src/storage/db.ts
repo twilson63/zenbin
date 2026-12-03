@@ -746,8 +746,11 @@ export function decrementSubdomainPageCount(name: string): void {
 
 export async function saveAgentKey(input: {
   keyId: string;
-  publicJwk: AgentKey['publicJwk'];
+  publicJwk?: AgentKey['publicJwk'];
   publicKeyFingerprint?: string;
+  pqcPublicJwk?: AgentKey['pqcPublicJwk'];
+  pqcScheme?: AgentKey['pqcScheme'];
+  pqcFingerprint?: string;
   scopes?: string[];
   status?: AgentKey['status'];
   plan?: Plan;
@@ -756,8 +759,11 @@ export async function saveAgentKey(input: {
   const now = nowIso();
   const record: AgentKey = {
     keyId: input.keyId,
-    publicJwk: input.publicJwk,
+    publicJwk: input.publicJwk || existing?.publicJwk,
     publicKeyFingerprint: input.publicKeyFingerprint || existing?.publicKeyFingerprint || '',
+    pqcPublicJwk: input.pqcPublicJwk || existing?.pqcPublicJwk,
+    pqcScheme: input.pqcScheme || existing?.pqcScheme,
+    pqcFingerprint: input.pqcFingerprint || existing?.pqcFingerprint,
     scopes: input.scopes || existing?.scopes || [],
     status: input.status || existing?.status || 'active',
     created_at: existing?.created_at || now,
