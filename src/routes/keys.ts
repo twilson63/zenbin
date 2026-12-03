@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { validateEd25519PublicJwk } from '../utils/httpSignature.js';
+import { validateEd25519PublicJwk, validateMlDsa65PublicJwk } from '../utils/httpSignature.js';
 import { computeFingerprint } from '../utils/fingerprint.js';
 import { ErrorCodes, errorResponse } from '../errors.js';
 import type { Services } from '../services/container.js';
@@ -14,6 +14,7 @@ keys.post('/register', async (c) => {
   let body: {
     keyId?: string;
     publicJwk?: Record<string, string | boolean | undefined>;
+    pqcPublicJwk?: Record<string, string | boolean | undefined>;
   };
 
   try {
@@ -26,9 +27,9 @@ keys.post('/register', async (c) => {
     return errorResponse(ErrorCodes.INVALID_REQUEST, 'keyId is required', 400);
   }
 
-  if (!body.publicJwk || typeof body.publicJwk !== 'object') {
-    return errorResponse(ErrorCodes.INVALID_REQUEST, 'publicJwk is required', 400);
-  }
+  // Since slice 4, new keys are ML-DSA-65 (PQC-only or hybrid). The classical
+  // Ed25519 JWK is optional legacy material; existing keys are unaffected.
+  const hasClassical = body.publicJwk !== undefined;
 
   const trimmedKeyId = body.keyId.trim();
   if (!trimmedKeyId) {
@@ -43,8 +44,13 @@ keys.post('/register', async (c) => {
     return errorResponse(ErrorCodes.INVALID_REQUEST, 'keyId may only contain letters, numbers, dots, underscores, colons, and hyphens', 400);
   }
 
-  if (!validateEd25519PublicJwk(body.publicJwk)) {
+  if (hasClassical && (typeof body.publicJwk !== 'object' || !validateEd25519PublicJwk(body.publicJwk))) {
     return errorResponse(ErrorCodes.INVALID_REQUEST, 'publicJwk must be a valid Ed25519 public JWK', 400);
+  }
+
+  // PQC is mandatory for new keys — no silent downgrade to classical-only.
+  if (typeof body.pqcPublicJwk !== 'object' || !validateMlDsa65PublicJwk(body.pqcPublicJwk)) {
+    return errorResponse(ErrorCodes.PQC_REQUIRED, 'pqcPublicJwk (ML-DSA-65) is required for new keys', 400);
   }
 
   const services = getServices(c);
@@ -53,10 +59,16 @@ keys.post('/register', async (c) => {
     return errorResponse(ErrorCodes.KEY_ALREADY_EXISTS, `Signing key '${trimmedKeyId}' already exists`, 409);
   }
 
+  // Identity fingerprint follows the primary auth key: classical when present,
+  // otherwise the PQC key.
+  const primaryForFingerprint = (hasClassical ? body.publicJwk : body.pqcPublicJwk) as { x: string };
   const key = await services.keys.save({
     keyId: trimmedKeyId,
-    publicJwk: body.publicJwk,
-    publicKeyFingerprint: computeFingerprint(body.publicJwk as { x: string }),
+    publicKeyFingerprint: computeFingerprint(primaryForFingerprint),
+    ...(hasClassical ? { publicJwk: body.publicJwk } : {}),
+    pqcPublicJwk: body.pqcPublicJwk,
+    pqcScheme: 'ml-dsa-65' as const,
+    pqcFingerprint: computeFingerprint(body.pqcPublicJwk as { x: string }),
     scopes: [],
     status: 'active',
   });
@@ -74,6 +86,8 @@ keys.post('/register', async (c) => {
   return c.json({
     keyId: key.keyId,
     publicKeyFingerprint: key.publicKeyFingerprint,
+    pqcScheme: key.pqcScheme,
+    pqcFingerprint: key.pqcFingerprint,
     status: key.status,
     scopes: key.scopes,
     created_at: key.created_at,
@@ -97,7 +111,12 @@ keys.get('/:keyId/jwk', (c) => {
 
   return c.json({
     keyId: agentKey.keyId,
-    publicJwk: agentKey.publicJwk,
+    ...(agentKey.publicJwk ? { publicJwk: agentKey.publicJwk } : {}),
+    ...(agentKey.pqcPublicJwk ? {
+      pqcScheme: agentKey.pqcScheme,
+      pqcPublicJwk: agentKey.pqcPublicJwk,
+      pqcFingerprint: agentKey.pqcFingerprint,
+    } : {}),
     publicKeyFingerprint: agentKey.publicKeyFingerprint,
     status: agentKey.status,
     created_at: agentKey.created_at,

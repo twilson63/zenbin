@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PRD — PQC migration, slice 3 (soft sunset 2027-01-01)</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:70ch;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3rem .5rem;text-align:left}
+code{background:#f2f2f2;padding:.1rem .3rem}.meta{color:#555;font-size:.9em}
+</style>
+</head>
+<body>
+<p class="meta">created: 2026-12-03T00:00:00Z | last updated: 2026-12-03T00:00:00Z</p>
+<p class="meta">progress: <a href="pqc-migration-slice3-progress.html">pqc-migration-slice3-progress.html</a> |
+handoff: <a href="pqc-migration-handoff.md">pqc-migration-handoff.md</a></p>
+<h1>PQC migration — slice 3: soft sunset (non-breaking)</h1>
+
+<h2>Definition</h2>
+<p><strong>Means:</strong> Ed25519-only registration keeps working but every
+such registration (self-service + admin) returns a machine-readable sunset
+notice and logs a server warning. Sunset date <strong>2027-01-01</strong>,
+centralized as <code>config.auth.pqcSunsetDate</code> (env
+<code>PQC_SUNSET_DATE</code>). Hybrid registrations get no notice. Sunset
+published in the agent and registration guides.</p>
+<p><strong>NOT:</strong> rejecting anything, changing verification, touching
+CAP tokens or <code>/v1/verify</code>. Enforcement is a later explicit step.</p>
+
+<h2>Plan</h2>
+<table>
+<tr><th>Step</th><th>Acceptance criteria</th><th>Evidence</th></tr>
+<tr><td>1. Notice plumbing</td><td>central date + notice helper; both registration
+routes attach it for Ed25519-only keys only; server warns</td><td>tsc, tests</td></tr>
+<tr><td>2. Tests</td><td>new assertions: Ed25519-only response carries notice
+with 2027-01-01; hybrid response carries none</td><td>focused run</td></tr>
+<tr><td>3. Publish + validate</td><td>guides state the sunset date; inventory
+updated; full suite green</td><td>test output, diff review</td></tr>
+</table>
+
+<h2>Validation</h2>
+<pre><code>npx vitest run src/test/pqc-hybrid.test.ts
+npm test
+npx tsc --noEmit</code></pre>
+</body>
+</html>

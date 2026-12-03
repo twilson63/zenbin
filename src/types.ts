@@ -118,8 +118,16 @@ export interface CustomDomain {
 
 export interface AgentKey {
   keyId: string;
-  publicJwk: StoredJwk;
+  /**
+   * Legacy Ed25519 public key. Optional since slice 4: new keys are ML-DSA-65
+   * only; existing keys keep theirs and verify exactly as before.
+   */
+  publicJwk?: StoredJwk;
   publicKeyFingerprint: string;
+  /** Post-quantum public key. Required for keys registered since slice 4. */
+  pqcPublicJwk?: StoredJwk;
+  pqcScheme?: 'ml-dsa-65';
+  pqcFingerprint?: string;
   status: 'active' | 'blocked' | 'revoked';
   scopes: string[];
   created_at: string;

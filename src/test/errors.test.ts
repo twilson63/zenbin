@@ -30,6 +30,7 @@ describe('ErrorCodes', () => {
     expect(ErrorCodes.KEY_ALREADY_EXISTS).toBe('KEY_ALREADY_EXISTS');
     expect(ErrorCodes.KEY_BLOCKED).toBe('KEY_BLOCKED');
     expect(ErrorCodes.KEY_REVOKED).toBe('KEY_REVOKED');
+    expect(ErrorCodes.PQC_REQUIRED).toBe('PQC_REQUIRED');
   });
 
   it('should define auth error codes', () => {

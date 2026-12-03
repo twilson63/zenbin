@@ -23,7 +23,11 @@ import type { IKeyService } from './interfaces.js';
 export class KeyService implements IKeyService {
   async save(input: {
     keyId: string;
-    publicJwk: AgentKey['publicJwk'];
+    publicJwk?: AgentKey['publicJwk'];
+    publicKeyFingerprint?: string;
+    pqcPublicJwk?: AgentKey['pqcPublicJwk'];
+    pqcScheme?: AgentKey['pqcScheme'];
+    pqcFingerprint?: string;
     scopes?: string[];
     status?: AgentKey['status'];
     plan?: Plan;

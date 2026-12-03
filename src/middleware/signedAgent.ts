@@ -2,7 +2,7 @@ import { Context, Next } from 'hono';
 import { config } from '../config.js';
 import { ErrorCodes } from '../errors.js';
 import { getAgentKey, registerUsedNonce, saveAuditLog, touchAgentKey, type AgentKey } from '../storage/db.js';
-import { buildCanonicalRequest, verifyBodyDigest, verifyEd25519Signature } from '../utils/httpSignature.js';
+import { buildCanonicalRequest, verifyBodyDigest, verifyForKey } from '../utils/httpSignature.js';
 
 export interface SignedAgentContext {
   key: AgentKey;
@@ -162,10 +162,14 @@ export async function verifySignedAgent(c: Context): Promise<SignedAgentContext 
     contentDigest: headers.contentDigest,
   });
 
-  if (!verifyEd25519Signature({
-    publicJwk: agentKey.publicJwk,
+  // Scheme comes from the stored key: legacy keys verify Ed25519, PQC-only
+  // keys verify ML-DSA-65 from the primary headers, hybrid keys require both.
+  const pqcSignature = c.req.header('CAP-PQC-Signature') || c.req.header('X-Zenbin-PQC-Signature');
+  if (!verifyForKey({
+    key: agentKey,
     canonical,
     signature: headers.signature,
+    pqcSignature: pqcSignature || undefined,
   })) {
     return reject(c, 401, 'Invalid request signature', headers.keyId, undefined, ErrorCodes.INVALID_SIGNATURE);
   }

@@ -119,10 +119,11 @@ This supports planned handoffs and key rotation, not recovery after losing the o
 
 ## Sign requests with existing ZenBin identities
 
-Any active registered Ed25519 key can create a log. Use the existing
+Any active registered key can create a log. Use the existing
 \`POST /v1/keys/register\` registration flow and CAP signing protocol. No new scope is required.
-Fingerprints use ZenBin's existing convention: SHA-256 of the 32 decoded public JWK \`x\`
-bytes, encoded as **43-character unpadded base64url**, not hex or a hash of serialized JWK.
+Fingerprints use ZenBin's existing convention: SHA-256 of the decoded public JWK \`x\`
+bytes (1952 for ML-DSA-65, 32 for legacy Ed25519), encoded as **43-character
+unpadded base64url**, not hex or a hash of serialized JWK.
 
 \`\`\`http
 Content-Type: application/json
@@ -131,7 +132,7 @@ CAP-Key-Id: <registered-key-id>
 CAP-Timestamp: 2026-09-05T12:00:00.000Z
 CAP-Nonce: <fresh UUID>
 CAP-Digest: sha-256=:<base64 SHA-256 of exact raw body>:
-CAP-Signature: :<unpadded base64url Ed25519 signature>:
+CAP-Signature: :<unpadded base64url primary signature (ML-DSA-65 for new keys, Ed25519 for legacy keys)>:
 \`\`\`
 
 Legacy \`X-Zenbin-Key-Id\`, \`X-Zenbin-Timestamp\`, \`X-Zenbin-Nonce\`, \`Content-Digest\`
@@ -151,7 +152,9 @@ Sign these UTF-8 lines with no trailing newline:
 Write URLs cannot have query parameters. Serialize the JSON once and send the exact
 bytes you signed. Use the existing timestamp window, five minutes by default, and a
 fresh nonce of 16–128 ASCII letters, digits, underscores or hyphens. Signatures are
-64-byte Ed25519 values encoded as canonical unpadded base64url with surrounding colons.
+canonical unpadded base64url with surrounding colons: 3309-byte ML-DSA-65 values
+for current keys, 64-byte Ed25519 values for legacy keys (hybrid keys add the
+ML-DSA-65 signature in \`CAP-PQC-Signature\`).
 Blocked and revoked registered keys cannot write or manage logs.
 
 Successful log mutations consume their nonce atomically with the data. Nonce uniqueness

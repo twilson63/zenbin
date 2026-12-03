@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PRD — PQC migration, slice 2 (hybrid Ed25519 + ML-DSA-65)</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:70ch;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.3rem .5rem;text-align:left}
+code{background:#f2f2f2;padding:.1rem .3rem}.meta{color:#555;font-size:.9em}
+</style>
+</head>
+<body>
+<p class="meta">created: 2026-12-03T00:00:00Z | last updated: 2026-12-03T00:00:00Z</p>
+<p class="meta">progress: <a href="pqc-migration-slice2-progress.html">pqc-migration-slice2-progress.html</a> |
+handoff: <a href="pqc-migration-handoff.md">pqc-migration-handoff.md</a> |
+slice 1: <a href="pqc-migration-prd.html">pqc-migration-prd.html</a></p>
+<h1>PQC migration — slice 2: hybrid verification</h1>
+
+<h2>Definition</h2>
+<p><strong>Means:</strong> agent keys may carry an optional ML-DSA-65 public
+key (NIST FIPS 204 via <code>@noble/post-quantum</code> — chosen because Node
+22.22/OpenSSL 3.5.4 exposes no native ML-DSA). Requests from hybrid keys must
+verify under <em>both</em> Ed25519 and ML-DSA-65 over the same canonical
+request; Ed25519-only keys keep working unchanged. JWK shape is a ZenBin
+convention, not a standard: <code>{kty:'OKP',crv:'ML-DSA-65',x:base64url(1952
+bytes)}</code>. Second signature travels in
+<code>CAP-PQC-Signature</code> / <code>X-Zenbin-PQC-Signature</code>.</p>
+<p><strong>NOT:</strong> requiring PQC for any key (slice 3); hybrid CAP
+tokens or <code>/v1/verify</code> hybrid mode (deferred: token format bump);
+changing fingerprints as identity (Ed25519 fingerprint stays primary,
+PQC fingerprint stored alongside).</p>
+
+<h2>Plan</h2>
+<table>
+<tr><th>Step</th><th>Acceptance criteria</th><th>Evidence</th></tr>
+<tr><td>1. Key model</td><td><code>AgentKey</code> gains optional
+<code>pqcPublicJwk/pqcScheme/pqcFingerprint</code>; <code>saveAgentKey</code>,
+<code>KeyService.save</code>, registration route accept + validate
+(<code>validateMlDsa65PublicJwk</code>) and persist them; invalid PQC JWK
+rejected 400</td><td>tsc, route tests</td></tr>
+<tr><td>2. Hybrid dispatch</td><td><code>verifySignature</code> verifies both
+signatures when PQC material present, Ed25519-only otherwise; hybrid required
+(and missing PQC sig fails) when the stored key has PQC material, in
+<code>signedAgent</code>, <code>verifyApiKey</code> bypass, and
+<code>logSignature</code></td><td>grep call sites, unit tests</td></tr>
+<tr><td>3. Tests</td><td>New <code>pqc-hybrid.test.ts</code>: validator
+accept/reject, hybrid valid/tampered-classical/tampered-pqc/missing-pqc,
+Ed25519 back-compat, registration round-trip, end-to-end hybrid page publish
+and 401-without-PQC-header</td><td><code>npm test</code></td></tr>
+<tr><td>4. Validate</td><td>Full suite green, typecheck clean, docs updated
+(inventory status, short agent-doc notes)</td><td>test output, diff review</td></tr>
+</table>
+
+<h2>Validation commands</h2>
+<pre><code>npm test
+npx tsc --noEmit</code></pre>
+
+<p><strong>Done:</strong> steps 1–4 pass; slice-3 enforcement decision still
+open (breaking change — needs explicit approval, cannot auto-advance).</p>
+</body>
+</html>
